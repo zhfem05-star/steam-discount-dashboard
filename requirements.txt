@@ -1,0 +1,4 @@
+# Streamlit 앱 (Streamlit Community Cloud 배포용). 앱은 data/ 파일만 읽음
+streamlit==1.68.0
+pandas==3.1.2
+altair==6.4.0
