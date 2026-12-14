@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -114,22 +115,24 @@ def segment_table(summary: pd.DataFrame, metric: str, segment_type: str) -> pd.D
 def average_curve(hourly: pd.DataFrame, min_events: int = 5) -> pd.DataFrame:
     """이벤트를 같은 가중치로 평균한 할인 전후 동접자 지수 곡선
 
-    - 할인군: 오프셋별 player_index 평균 / 대조군: 이벤트별 묶음 대조군 지수의 평균
+    - 기하평균(로그 평균 후 exp): 지표 정의(로그 변화 평균)와 같은 방식. 지수가 수십 배인 소수 게임이 곡선을 끌어올리지 않게 함
+    - 할인군: 오프셋별 player_index / 대조군: 이벤트가 속한 묶음의 대조군 지수
     - 오프셋별 이벤트 수가 min_events 미만이면 제외 (곡선 끝의 소표본 흔들림 방지)
 
     :param hourly: event_hourly 프레임 (필터 적용 후)
     :param min_events: 오프셋별 최소 이벤트 수
     :return: offset_hours, discount_index, control_index, events 컬럼
     """
-    if hourly.empty:
-        return pd.DataFrame(columns=["offset_hours", "discount_index", "control_index", "events"])
+    columns = ["offset_hours", "discount_index", "control_index", "events"]
+    valid = hourly[(hourly["player_index"] > 0) & (hourly["control_index"] > 0)] if not hourly.empty else hourly
+    if valid.empty:
+        return pd.DataFrame(columns=columns)
     curve = (
-        hourly.groupby("offset_hours")
-        .agg(
-            discount_index=("player_index", "mean"),
-            control_index=("control_index", "mean"),
-            events=("app_id", "size"),
-        )
+        valid.assign(log_d=np.log(valid["player_index"]), log_c=np.log(valid["control_index"]))
+        .groupby("offset_hours")
+        .agg(log_d=("log_d", "mean"), log_c=("log_c", "mean"), events=("app_id", "size"))
         .reset_index()
     )
-    return curve[curve["events"] >= min_events].reset_index(drop=True)
+    curve["discount_index"] = np.exp(curve["log_d"])
+    curve["control_index"] = np.exp(curve["log_c"])
+    return curve.loc[curve["events"] >= min_events, columns].reset_index(drop=True)

@@ -139,7 +139,9 @@ def segments(ds: Dataset) -> None:
     rule = (
         alt.Chart(plot)
         .mark_rule(strokeWidth=2, color=COLOR_DISCOUNT)
-        .encode(x=alt.X("low:Q", title="대조군 대비 변화율 (%, 95% 신뢰구간)"), x2="high:Q", y=y, tooltip=tooltip)
+        .encode(
+            x=alt.X("low:Q", title="대조군 대비 변화율 (%, 95% 신뢰구간)", axis=alt.Axis(tickCount=8)), x2="high:Q", y=y, tooltip=tooltip
+        )
     )
     point = alt.Chart(plot).mark_point(filled=True, size=120, color=COLOR_DISCOUNT).encode(x="effect:Q", y=y, tooltip=tooltip)
     text = alt.Chart(plot).mark_text(align="left", dx=8, dy=-12).encode(x="effect:Q", y=y, text="label:N")
@@ -196,18 +198,18 @@ def curve(ds: Dataset) -> None:
             "start": [-48, -24, 0],
             "end": [-24, 0, 24],
             "name": ["할인 전 창", "시작 시각 불확실", "할인 후 창"],
-            "opacity": [0.06, 0.16, 0.06],
+            "opacity": [0.05, 0.14, 0.05],
         }
     )
     bands_layer = (
         alt.Chart(windows)
         .mark_rect(color=COLOR_CONTROL)
-        .encode(x="start:Q", x2="end:Q", opacity=alt.Opacity("opacity:Q", legend=None), tooltip=["name:N"])
+        .encode(x="start:Q", x2="end:Q", opacity=alt.Opacity("opacity:Q", scale=None), tooltip=["name:N"])
     )
     band_text = (
         alt.Chart(windows)
-        .mark_text(dy=-6, baseline="bottom", color="gray")
-        .encode(x=alt.X("mid:Q"), y=alt.value(12), text="name:N")
+        .mark_text(dy=4, baseline="top", color="gray", fontSize=11)
+        .encode(x=alt.X("mid:Q"), y=alt.value(0), text="name:N")
         .transform_calculate(mid="(datum.start + datum.end) / 2")
     )
     lines = (
@@ -227,8 +229,9 @@ def curve(ds: Dataset) -> None:
     )
     st.altair_chart((bands_layer + band_text + lines).properties(height=380), width="stretch")
     st.caption(
-        "할인 게임 곡선 = 이벤트별 '동접자 ÷ 할인 전 24시간 평균'을 같은 가중치로 평균. "
-        "대조군 = 같은 묶음에서 할인하지 않은 유료 게임의 같은 지수 평균. "
+        "할인 게임 곡선 = 이벤트별 '동접자 ÷ 할인 전 24시간 평균'의 기하평균 "
+        "(지표 정의와 같은 로그 평균. 지수가 수십 배인 소수 게임이 곡선을 끌어올리지 않음). "
+        "대조군 = 같은 묶음에서 할인하지 않은 유료 게임의 같은 지수. "
         "가격은 하루 1회 관측이라 회색 진한 구간(직전 관측 ~ 첫 할인 관측) 어디서 할인이 시작됐는지 알 수 없음. "
         "하루 주기 변동은 두 그룹에 함께 나타남. 시간대별 표본이 5건 미만인 지점은 생략"
     )
